@@ -1,42 +1,21 @@
-const SUDOKU_BANK = {
-  easy: [
-    {
-      puzzle: '530070000600195000098000060800060003400803001700020006060000280000419005000080079',
-      solution: '534678912672195348198342567859761423426853791713924856961537284287419635345286179'
-    }
-  ],
-  medium: [
-    {
-      puzzle: '000260701680070090190004500820100040004602900050003028009300074040050036703018000',
-      solution: '435269781682571493197834562826195347374682915951743628519326874248957136763418259'
-    },
-    {
-      puzzle: '300200000000107000706030500070009080900020004010800050009040301000702000000008006',
-      solution: '351286497492157638786934512275469183938521764614873259829645371163792845547318926'
-    }
-  ],
-  hard: [
-    {
-      puzzle: '000000907000420180000705026100904000050000040000507009920108000034059000507000000',
-      solution: '462831957795426183381795426173984265659312748248567319926178534834259671517643892'
-    }
-  ]
-};
+import { generateSudokuPuzzle } from './sudoku.js';
+import { generateNonogram, isNonogramSolved } from './nonogram.js';
 
 const PUZZLE_TYPES = [
-  ['Sudoku', 'Classic 9×9 number placement. No repeats in rows, columns, or boxes.', true],
-  ['Killer Sudoku', 'Sudoku meets arithmetic cages. Planned for the next iteration.', false],
-  ['Calcudoku', 'KenKen-style cages with arithmetic targets.', false],
-  ['X Sudoku', 'Classic Sudoku plus diagonal constraints.', false],
-  ['Kakuro', 'Crossword energy, but every answer is a sum.', false],
-  ['Ripple Effect', 'Regions, distances, and tidy logic.', false],
-  ['Crossmath', 'A math-grid warm-up with daily variety.', false],
-  ['Nonogram', 'Paint cells from row and column clues.', false],
-  ['Number Loop', 'Draw one loop using numeric clues.', false],
-  ['Star Battle', 'Place stars without collisions. Beta slot.', false]
+  ['Sudoku', 'Classic 9×9 number placement. Freshly generated from today’s seed.', true, 'sudoku'],
+  ['Nonogram', 'Paint cells from row and column clues. Now playable as a daily 5×5.', true, 'nonogram'],
+  ['Killer Sudoku', 'Sudoku meets arithmetic cages. Planned for the next iteration.', false, 'killer'],
+  ['Calcudoku', 'KenKen-style cages with arithmetic targets.', false, 'calcudoku'],
+  ['X Sudoku', 'Classic Sudoku plus diagonal constraints.', false, 'x-sudoku'],
+  ['Kakuro', 'Crossword energy, but every answer is a sum.', false, 'kakuro'],
+  ['Ripple Effect', 'Regions, distances, and tidy logic.', false, 'ripple'],
+  ['Crossmath', 'A math-grid warm-up with daily variety.', false, 'crossmath'],
+  ['Number Loop', 'Draw one loop using numeric clues.', false, 'number-loop'],
+  ['Star Battle', 'Place stars without collisions. Beta slot.', false, 'star-battle']
 ];
 
 const state = {
+  game: 'sudoku',
   difficulty: 'medium',
   puzzle: '',
   solution: '',
@@ -46,22 +25,35 @@ const state = {
   mistakes: 0,
   noteMode: false,
   startedAt: Date.now(),
-  timerId: null
+  timerId: null,
+  nonogram: null,
+  nonogramMarkMode: 'filled',
+  nonogramMarks: Array.from({ length: 5 }, () => Array(5).fill('blank'))
 };
 
 const $ = (id) => document.getElementById(id);
-const dayNumber = () => Math.floor((Date.now() - Date.UTC(new Date().getFullYear(), 0, 0)) / 86400000);
+const todayKey = (date = new Date()) => date.toISOString().slice(0, 10);
 const editionNumber = () => Math.floor(Date.now() / 86400000) % 1000;
 
 function pickPuzzle(difficulty = state.difficulty) {
-  const bank = SUDOKU_BANK[difficulty];
-  const pick = bank[dayNumber() % bank.length];
+  const generated = generateSudokuPuzzle(`${todayKey()}:${difficulty}`, difficulty);
+  state.game = 'sudoku';
   state.difficulty = difficulty;
-  state.puzzle = pick.puzzle;
-  state.solution = pick.solution;
-  state.entries = [...pick.puzzle].map((char) => (char === '0' ? '' : char));
+  state.puzzle = generated.puzzle;
+  state.solution = generated.solution;
+  state.entries = [...generated.puzzle].map((char) => (char === '0' ? '' : char));
   state.notes = Array.from({ length: 81 }, () => new Set());
   state.selected = null;
+  state.mistakes = 0;
+  state.startedAt = Date.now();
+}
+
+function pickNonogram() {
+  state.game = 'nonogram';
+  state.difficulty = 'daily';
+  state.nonogram = generateNonogram(todayKey());
+  state.nonogramMarkMode = 'filled';
+  state.nonogramMarks = Array.from({ length: state.nonogram.size }, () => Array(state.nonogram.size).fill('blank'));
   state.mistakes = 0;
   state.startedAt = Date.now();
 }
@@ -76,9 +68,9 @@ function renderDateLine() {
 function renderPreview() {
   const grid = $('previewGrid');
   grid.innerHTML = '';
-  [...state.solution].forEach((number) => {
+  [...state.solution].forEach((number, index) => {
     const square = document.createElement('span');
-    square.textContent = number;
+    square.textContent = state.puzzle[index] === '0' ? '' : number;
     grid.append(square);
   });
 }
@@ -101,7 +93,11 @@ function cellPeers(index) {
 }
 
 function renderBoard() {
+  if (state.game === 'nonogram') return renderNonogramBoard();
+  $('gameTitle').textContent = 'Daily Sudoku';
   const board = $('sudokuBoard');
+  board.className = 'sudokuBoard';
+  board.setAttribute('aria-label', 'Sudoku board');
   board.innerHTML = '';
   const peers = state.selected === null ? new Set() : cellPeers(state.selected);
 
@@ -135,17 +131,71 @@ function renderBoard() {
     });
     board.append(button);
   });
+  renderSudokuPad();
+  updateStats();
+}
+
+function renderNonogramBoard() {
+  $('gameTitle').textContent = 'Daily Nonogram';
+  const board = $('sudokuBoard');
+  board.className = 'nonogramBoard';
+  board.setAttribute('aria-label', 'Nonogram board');
+  board.innerHTML = '';
+  const { size, clues } = state.nonogram;
+
+  board.style.setProperty('--nonogram-size', size + 1);
+  board.append(document.createElement('span'));
+  clues.cols.forEach((clue) => {
+    const header = document.createElement('div');
+    header.className = 'nonogramClue colClue';
+    header.textContent = clue.join('\n');
+    board.append(header);
+  });
+
+  for (let row = 0; row < size; row += 1) {
+    const rowClue = document.createElement('div');
+    rowClue.className = 'nonogramClue rowClue';
+    rowClue.textContent = clues.rows[row].join(' ');
+    board.append(rowClue);
+    for (let col = 0; col < size; col += 1) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = `nonogramCell ${state.nonogramMarks[row][col]}`;
+      button.setAttribute('aria-label', `Row ${row + 1}, column ${col + 1}, ${state.nonogramMarks[row][col]}`);
+      button.textContent = state.nonogramMarks[row][col] === 'crossed' ? '×' : '';
+      button.addEventListener('click', () => toggleNonogramCell(row, col));
+      button.addEventListener('contextmenu', (event) => {
+        event.preventDefault();
+        markNonogramCell(row, col, 'crossed');
+      });
+      board.append(button);
+    }
+  }
+  renderNonogramControls();
   updateStats();
 }
 
 function updateStats() {
   $('mistakes').textContent = `${state.mistakes} mistake${state.mistakes === 1 ? '' : 's'}`;
+  if (state.game === 'nonogram') {
+    const filled = state.nonogramMarks.flat().filter((mark) => mark === 'filled').length;
+    const totalFilled = state.nonogram.grid.flat().filter(Boolean).length;
+    $('completion').textContent = `${filled} / ${totalFilled}`;
+    $('difficultyLabel').textContent = '5×5 · deterministic daily Nonogram';
+    return;
+  }
   $('completion').textContent = `${state.entries.filter(Boolean).length} / 81`;
-  $('difficultyLabel').textContent = `${state.difficulty[0].toUpperCase()}${state.difficulty.slice(1)} · deterministic daily puzzle`;
+  $('difficultyLabel').textContent = `${state.difficulty[0].toUpperCase()}${state.difficulty.slice(1)} · generated daily Sudoku`;
 }
 
 function renderPad() {
+  if (state.game === 'nonogram') renderNonogramControls();
+  else renderSudokuPad();
+}
+
+function renderSudokuPad() {
   const pad = $('numberPad');
+  pad.className = 'numberPad';
   pad.innerHTML = '';
   for (let n = 1; n <= 9; n += 1) {
     const button = document.createElement('button');
@@ -154,9 +204,36 @@ function renderPad() {
     button.addEventListener('click', () => placeNumber(String(n)));
     pad.append(button);
   }
+  $('noteMode').hidden = false;
+  $('erase').hidden = false;
+  $('newPuzzle').textContent = 'New medium';
+}
+
+function renderNonogramControls() {
+  const pad = $('numberPad');
+  pad.className = 'nonogramTools';
+  pad.innerHTML = '';
+  const help = document.createElement('p');
+  help.textContent = 'Choose Fill or Cross, then tap cells. Fill every painted square from the clues; crossed blanks are optional.';
+  pad.append(help);
+  ['filled', 'crossed'].forEach((mode) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = mode === state.nonogramMarkMode ? 'activeTool' : '';
+    button.textContent = mode === 'filled' ? 'Fill squares' : 'Cross blanks';
+    button.addEventListener('click', () => {
+      state.nonogramMarkMode = mode;
+      renderNonogramControls();
+    });
+    pad.append(button);
+  });
+  $('noteMode').hidden = true;
+  $('erase').hidden = true;
+  $('newPuzzle').textContent = 'New Nonogram';
 }
 
 function placeNumber(number) {
+  if (state.game !== 'sudoku') return;
   if (state.selected === null) return setMessage('Pick a square first.');
   if (state.puzzle[state.selected] !== '0') return setMessage('That clue is locked.');
 
@@ -179,7 +256,19 @@ function placeNumber(number) {
   maybeComplete();
 }
 
+function toggleNonogramCell(row, col) {
+  const current = state.nonogramMarks[row][col];
+  markNonogramCell(row, col, current === state.nonogramMarkMode ? 'blank' : state.nonogramMarkMode);
+}
+
+function markNonogramCell(row, col, mark) {
+  state.nonogramMarks[row][col] = mark;
+  renderBoard();
+  if (isNonogramSolved(state.nonogram.grid, state.nonogramMarks)) finishPuzzle();
+}
+
 function eraseSelected() {
+  if (state.game !== 'sudoku') return;
   if (state.selected === null) return setMessage('Pick a square first.');
   if (state.puzzle[state.selected] !== '0') return setMessage('That clue is locked.');
   state.entries[state.selected] = '';
@@ -189,6 +278,12 @@ function eraseSelected() {
 }
 
 function checkPuzzle() {
+  if (state.game === 'nonogram') {
+    const wrongFill = state.nonogramMarks.some((row, rowIndex) => row.some((mark, colIndex) => mark === 'filled' && !state.nonogram.grid[rowIndex][colIndex]));
+    if (wrongFill) return setMessage('At least one painted square should be blank.');
+    if (isNonogramSolved(state.nonogram.grid, state.nonogramMarks)) return finishPuzzle();
+    return setMessage('No bad painted squares so far. Keep decoding the clues.');
+  }
   const wrong = state.entries.some((value, index) => value && value !== state.solution[index]);
   const blanks = state.entries.filter(Boolean).length !== 81;
   if (wrong) return setMessage('There are still mistakes on the board.');
@@ -226,7 +321,7 @@ function setMessage(message) {
 
 function saveSolve(seconds) {
   const solves = JSON.parse(localStorage.getItem('puzzleLairSolves') || '[]');
-  solves.push({ difficulty: state.difficulty, seconds, mistakes: state.mistakes, at: new Date().toISOString() });
+  solves.push({ game: state.game, difficulty: state.difficulty, seconds, mistakes: state.mistakes, at: new Date().toISOString() });
   solves.sort((a, b) => a.seconds - b.seconds || a.mistakes - b.mistakes);
   localStorage.setItem('puzzleLairSolves', JSON.stringify(solves.slice(0, 10)));
 }
@@ -237,13 +332,13 @@ function renderLeaderboard() {
   list.innerHTML = '';
   if (!solves.length) {
     const item = document.createElement('li');
-    item.textContent = 'No solves yet — finish today’s Sudoku to set the pace.';
+    item.textContent = 'No solves yet — finish today’s Sudoku or Nonogram to set the pace.';
     list.append(item);
     return;
   }
   solves.forEach((solve) => {
     const item = document.createElement('li');
-    item.textContent = `${formatTime(solve.seconds)} · ${solve.difficulty} · ${solve.mistakes} mistakes`;
+    item.textContent = `${formatTime(solve.seconds)} · ${solve.game || 'sudoku'} · ${solve.difficulty} · ${solve.mistakes} mistakes`;
     list.append(item);
   });
 }
@@ -251,20 +346,28 @@ function renderLeaderboard() {
 function renderCards() {
   const cards = $('cards');
   cards.innerHTML = '';
-  PUZZLE_TYPES.forEach(([name, description, playable]) => {
+  PUZZLE_TYPES.forEach(([name, description, playable, key]) => {
     const card = document.createElement('article');
     card.className = `paperCard card${playable ? ' featured' : ''}`;
     card.innerHTML = `<h3>${name}</h3><p>${description}</p>`;
     const buttons = document.createElement('div');
     buttons.className = 'difficulty';
-    ['easy', 'medium', 'hard'].forEach((difficulty) => {
+    if (key === 'sudoku') {
+      ['easy', 'medium', 'hard'].forEach((difficulty) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = `Start ${difficulty}`;
+        button.addEventListener('click', () => loadDifficulty(difficulty));
+        buttons.append(button);
+      });
+    } else {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = playable ? `Start ${difficulty}` : `${difficulty} soon`;
+      button.textContent = playable ? 'Start daily' : 'daily soon';
       button.disabled = !playable;
-      button.addEventListener('click', () => loadDifficulty(difficulty));
+      if (playable) button.addEventListener('click', loadNonogram);
       buttons.append(button);
-    });
+    }
     card.append(buttons);
     cards.append(card);
   });
@@ -275,7 +378,15 @@ function loadDifficulty(difficulty) {
   renderPreview();
   renderBoard();
   startTimer();
-  setMessage(`Loaded ${difficulty} Sudoku.`);
+  setMessage(`Loaded ${difficulty} generated Sudoku.`);
+  location.hash = '#play';
+}
+
+function loadNonogram() {
+  pickNonogram();
+  renderBoard();
+  startTimer();
+  setMessage('Loaded today’s Nonogram. Tap cells to paint the picture.');
   location.hash = '#play';
 }
 
@@ -283,7 +394,7 @@ function bindEvents() {
   $('featuredButton').addEventListener('click', () => { location.hash = '#play'; });
   $('erase').addEventListener('click', eraseSelected);
   $('checkPuzzle').addEventListener('click', checkPuzzle);
-  $('newPuzzle').addEventListener('click', () => loadDifficulty('medium'));
+  $('newPuzzle').addEventListener('click', () => (state.game === 'nonogram' ? loadNonogram() : loadDifficulty('medium')));
   $('noteMode').addEventListener('click', () => {
     state.noteMode = !state.noteMode;
     $('noteMode').textContent = `Notes: ${state.noteMode ? 'on' : 'off'}`;
@@ -319,4 +430,4 @@ function boot() {
 
 if (typeof window !== 'undefined') boot();
 
-export { SUDOKU_BANK, cellPeers, formatTime };
+export { cellPeers, formatTime, generateSudokuPuzzle, generateNonogram, state };

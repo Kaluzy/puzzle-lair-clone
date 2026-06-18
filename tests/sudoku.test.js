@@ -1,43 +1,36 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SUDOKU_BANK, cellPeers, formatTime } from '../src/app.js';
+import { cellPeers, formatTime } from '../src/app.js';
+import { DIFFICULTY_CLUES, generateSudokuPuzzle, isValidSudokuSolution } from '../src/sudoku.js';
+import { clueLine, generateNonogram, isNonogramSolved, nonogramClues } from '../src/nonogram.js';
 
-function isValidSolution(solution) {
-  const digits = '123456789';
-  const sorted = (chars) => [...chars].sort().join('');
-  for (let r = 0; r < 9; r += 1) {
-    if (sorted(solution.slice(r * 9, r * 9 + 9)) !== digits) return false;
-  }
-  for (let c = 0; c < 9; c += 1) {
-    let col = '';
-    for (let r = 0; r < 9; r += 1) col += solution[r * 9 + c];
-    if (sorted(col) !== digits) return false;
-  }
-  for (let br = 0; br < 3; br += 1) {
-    for (let bc = 0; bc < 3; bc += 1) {
-      let box = '';
-      for (let r = br * 3; r < br * 3 + 3; r += 1) {
-        for (let c = bc * 3; c < bc * 3 + 3; c += 1) box += solution[r * 9 + c];
-      }
-      if (sorted(box) !== digits) return false;
-    }
-  }
-  return true;
+function assertPuzzleMatchesSolution({ puzzle, solution }, difficulty) {
+  assert.equal(puzzle.length, 81);
+  assert.equal(solution.length, 81);
+  assert.match(puzzle, /^[0-9]{81}$/);
+  assert.match(solution, /^[1-9]{81}$/);
+  assert.equal(isValidSudokuSolution(solution), true);
+  assert.equal([...puzzle].filter((char) => char !== '0').length, DIFFICULTY_CLUES[difficulty]);
+  [...puzzle].forEach((char, index) => {
+    if (char !== '0') assert.equal(char, solution[index]);
+  });
 }
 
-test('all bundled Sudoku solutions are valid and match clues', () => {
-  for (const puzzles of Object.values(SUDOKU_BANK)) {
-    for (const { puzzle, solution } of puzzles) {
-      assert.equal(puzzle.length, 81);
-      assert.equal(solution.length, 81);
-      assert.match(puzzle, /^[0-9]{81}$/);
-      assert.match(solution, /^[1-9]{81}$/);
-      assert.equal(isValidSolution(solution), true);
-      [...puzzle].forEach((char, index) => {
-        if (char !== '0') assert.equal(char, solution[index]);
-      });
-    }
+test('generated Sudoku is deterministic per seed and difficulty', () => {
+  const first = generateSudokuPuzzle('2026-06-18:medium', 'medium');
+  const second = generateSudokuPuzzle('2026-06-18:medium', 'medium');
+  assert.deepEqual(first, second);
+  assertPuzzleMatchesSolution(first, 'medium');
+});
+
+test('generated Sudoku varies by date and respects difficulty clue counts', () => {
+  for (const difficulty of ['easy', 'medium', 'hard']) {
+    assertPuzzleMatchesSolution(generateSudokuPuzzle(`2026-06-18:${difficulty}`, difficulty), difficulty);
   }
+  assert.notEqual(
+    generateSudokuPuzzle('2026-06-18:medium', 'medium').puzzle,
+    generateSudokuPuzzle('2026-06-19:medium', 'medium').puzzle
+  );
 });
 
 test('cellPeers covers row, column, and box without including selected cell', () => {
@@ -52,4 +45,18 @@ test('cellPeers covers row, column, and box without including selected cell', ()
 test('formatTime renders mm:ss', () => {
   assert.equal(formatTime(0), '00:00');
   assert.equal(formatTime(65), '01:05');
+});
+
+test('Nonogram clues and solution checking work', () => {
+  assert.deepEqual(clueLine([true, true, false, true, false]), [2, 1]);
+  assert.deepEqual(clueLine([false, false, false]), [0]);
+
+  const puzzle = generateNonogram('2026-06-18');
+  assert.equal(puzzle.size, 5);
+  assert.deepEqual(nonogramClues(puzzle.grid), puzzle.clues);
+
+  const solvedMarks = puzzle.grid.map((row) => row.map((filled) => (filled ? 'filled' : 'crossed')));
+  assert.equal(isNonogramSolved(puzzle.grid, solvedMarks), true);
+  solvedMarks[0][0] = puzzle.grid[0][0] ? 'blank' : 'filled';
+  assert.equal(isNonogramSolved(puzzle.grid, solvedMarks), false);
 });
