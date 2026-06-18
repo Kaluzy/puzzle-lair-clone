@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kalu's Puzzle Lair — Daily Logic Puzzles</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <a class="brand" href="#home" aria-label="Kalu's Puzzle Lair home">Kalu's Puzzle Lair</a>
+      <nav aria-label="Main navigation">
+        <a href="#leaderboards">Leaderboards</a>
+        <a href="#account">Log in</a>
+        <a class="pill" href="#account">Sign up</a>
+      </nav>
+      <button id="themeToggle" class="ghost" type="button" aria-label="Toggle dark mode">☾</button>
+    </header>
+
+    <main id="home">
+      <section class="masthead" aria-label="Masthead">
+        <div>
+          <p id="today" class="eyebrow"></p>
+          <p class="eyebrow">Daily logic edition</p>
+          <p id="edition" class="eyebrow"></p>
+        </div>
+        <div class="titleBlock">
+          <p class="publication">Kalu's Puzzle Lair</p>
+          <p>Sudoku · Kakuro · Ripple Effect · Nonograms & more, fresh every morning</p>
+        </div>
+        <dl class="facts">
+          <div><dt>Puzzle types</dt><dd>10</dd></div>
+          <div><dt>New puzzles</dt><dd>Daily</dd></div>
+          <div><dt>Cost to play</dt><dd>Free</dd></div>
+        </dl>
+      </section>
+
+      <section class="hero" aria-labelledby="heroTitle">
+        <div class="copy">
+          <p class="sectionKicker">The lead story</p>
+          <h1 id="heroTitle">Fresh grids, printed daily.</h1>
+          <p>A clean little newspaper-style puzzle room: daily Sudoku now, with room for Nonograms, Kakuro, Star Battle, Crossmath, and more.</p>
+          <div class="actions">
+            <button id="featuredButton" class="primary" type="button">Play today's Sudoku →</button>
+            <a href="#puzzles">Browse all puzzles ↓</a>
+          </div>
+          <p class="muted">A different featured game can rotate every day.</p>
+        </div>
+        <figure class="paperCard previewCard">
+          <div id="previewGrid" class="miniGrid" aria-hidden="true"></div>
+          <figcaption>Fig. 1 — today’s grid, edition <span id="figEdition"></span></figcaption>
+        </figure>
+      </section>
+
+      <section id="play" class="gamePanel" aria-labelledby="gameTitle">
+        <div class="gameHeader">
+          <div>
+            <p class="sectionKicker">Section A · Play desk</p>
+            <h2 id="gameTitle">Daily Sudoku</h2>
+            <p id="difficultyLabel" class="muted">Medium · deterministic daily puzzle</p>
+          </div>
+          <div class="statsBar" aria-label="Puzzle stats">
+            <span id="timer">00:00</span>
+            <span id="mistakes">0 mistakes</span>
+            <span id="completion">0 / 81</span>
+          </div>
+        </div>
+        <div class="boardWrap">
+          <div id="sudokuBoard" class="sudokuBoard" role="grid" aria-label="Sudoku board"></div>
+          <aside class="controls" aria-label="Sudoku controls">
+            <div id="numberPad" class="numberPad"></div>
+            <button id="noteMode" type="button" class="ghost">Notes: off</button>
+            <button id="erase" type="button" class="ghost">Erase</button>
+            <button id="checkPuzzle" type="button" class="ghost">Check</button>
+            <button id="newPuzzle" type="button" class="ghost">New medium</button>
+            <p id="message" class="message" aria-live="polite">Pick a square, then choose a number.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section id="puzzles" class="puzzleDirectory" aria-labelledby="puzzlesTitle">
+        <div class="sectionHeading">
+          <div>
+            <p class="sectionKicker">Section B · The puzzle page</p>
+            <h2 id="puzzlesTitle">Pick your puzzle</h2>
+          </div>
+          <a id="leaderboards" href="#leaderboardPanel">View leaderboards →</a>
+        </div>
+        <div id="cards" class="cards"></div>
+      </section>
+
+      <section id="account" class="account paperCard">
+        <div>
+          <p class="sectionKicker">Accounts · Always free</p>
+          <h2>Make every solve count.</h2>
+          <ul>
+            <li>Resume unfinished puzzles locally</li>
+            <li>Track streaks and solve history</li>
+            <li>Climb future leaderboards</li>
+            <li>Play in dark mode</li>
+          </ul>
+        </div>
+        <form id="signupForm" class="signupForm">
+          <label>Name <input name="name" placeholder="Kalu" autocomplete="name" /></label>
+          <label>Email <input name="email" type="email" placeholder="you@example.com" autocomplete="email" /></label>
+          <button class="primary" type="submit">Create free account</button>
+          <p id="signupMessage" class="muted"></p>
+        </form>
+      </section>
+
+      <section id="leaderboardPanel" class="leaderboard paperCard" aria-labelledby="leaderboardTitle">
+        <p class="sectionKicker">Leaderboards</p>
+        <h2 id="leaderboardTitle">Local top solves</h2>
+        <ol id="leaderboardList"></ol>
+      </section>
+    </main>
+
+    <footer>
+      <strong>Kalu's Puzzle Lair</strong>
+      <span>A daily workout for the part of you that loves a hard problem.</span>
+    </footer>
+
+    <script src="src/app.js" type="module"></script>
+  </body>
+</html>
